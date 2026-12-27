@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vaimanya Trac — Inventory</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500&display=swap');
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#f7f6f2; --surface:#fff; --surface2:#f0ede6;
+      --border:rgba(0,0,0,0.08); --border2:rgba(0,0,0,0.15);
+      --text:#1a1a18; --muted:#6b6a65;
+      --accent:#1D9E75; --accent-dk:#0f6e56; --accent-lt:#e1f5ee;
+      --warn:#ba7517; --warn-lt:#faeeda;
+      --danger:#a32d2d; --danger-lt:#fcebeb;
+      --radius:8px; --radius-lg:14px;
+      --shadow:0 2px 12px rgba(0,0,0,0.07);
+    }
+    body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; font-size:14px; }
+
+    /* Sidebar */
+    .sidebar { position:fixed; top:0; left:0; bottom:0; width:220px; background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:1.5rem 1rem; z-index:100; }
+    .brand { font-family:'Playfair Display',serif; font-size:20px; font-weight:700; color:var(--text); letter-spacing:-0.5px; margin-bottom:0.2rem; }
+    .brand span { color:var(--accent); }
+    .brand-sub { font-size:11px; color:var(--muted); letter-spacing:0.5px; text-transform:uppercase; margin-bottom:2rem; font-weight:500; }
+    .nav-label { font-size:10px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:0.5rem; padding-left:0.5rem; }
+    .nav-item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:var(--radius); color:var(--muted); font-size:13px; cursor:pointer; transition:all 0.15s; margin-bottom:2px; }
+    .nav-item:hover { background:var(--surface2); color:var(--text); }
+    .nav-item.active { background:var(--accent-lt); color:var(--accent-dk); font-weight:500; }
+    .sidebar-footer { margin-top:auto; font-size:11px; color:var(--muted); padding-left:0.5rem; }
+    .sidebar-footer b { color:var(--accent); font-weight:500; }
+    .api-status { display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+    .dot { width:7px; height:7px; border-radius:50%; background:var(--muted); transition:all 0.3s; }
+    .dot.online  { background:var(--accent); box-shadow:0 0 0 3px var(--accent-lt); }
+    .dot.offline { background:#e05c5c; box-shadow:0 0 0 3px #fce8e8; }
+
+    /* Main */
+    .main { margin-left:220px; padding:2rem 2.5rem; min-height:100vh; }
+
+    /* Pages */
+    .page { display:none; }
+    .page.active { display:block; }
+
+    /* Topbar */
+    .topbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.75rem; }
+    .page-title { font-size:22px; font-weight:600; }
+    .page-sub { font-size:13px; color:var(--muted); margin-top:2px; }
+
+    /* Metrics */
+    .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:1.75rem; }
+    .metric { background:var(--surface); border-radius:var(--radius-lg); border:1px solid var(--border); padding:1rem 1.25rem; box-shadow:var(--shadow); }
+    .metric-label { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px; margin-bottom:6px; }
+    .metric-value { font-size:22px; font-weight:600; color:var(--text); }
+    .metric-badge { font-size:11px; margin-top:5px; padding:2px 8px; border-radius:999px; display:inline-block; font-weight:500; }
+    .badge-green { background:var(--accent-lt); color:var(--accent-dk); }
+    .badge-warn  { background:var(--warn-lt); color:var(--warn); }
+    .badge-blue  { background:#e6f1fb; color:#185fa5; }
+
+    /* Toolbar */
+    .toolbar { display:flex; gap:8px; align-items:center; margin-bottom:1rem; }
+    .search-wrap { position:relative; flex:1; }
+    .search-icon { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
+    .search-wrap input { width:100%; padding-left:32px; }
+    input[type=text],input[type=number],input[type=email],textarea,select { font-family:'DM Sans',sans-serif; font-size:13px; padding:8px 12px; border:1px solid var(--border2); border-radius:var(--radius); background:var(--surface); color:var(--text); outline:none; transition:border-color 0.15s,box-shadow 0.15s; }
+    input:focus,textarea:focus,select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(29,158,117,0.12); }
+    textarea { resize:vertical; min-height:70px; width:100%; }
+
+    /* Buttons */
+    .btn { font-family:'DM Sans',sans-serif; font-size:13px; font-weight:500; padding:8px 16px; border-radius:var(--radius); border:1px solid var(--border2); background:var(--surface); color:var(--text); cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s; white-space:nowrap; }
+    .btn:hover { background:var(--surface2); }
+    .btn:active { transform:scale(0.98); }
+    .btn-primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .btn-primary:hover { background:var(--accent-dk); border-color:var(--accent-dk); }
+    .btn-danger { background:var(--danger-lt); color:var(--danger); border-color:var(--danger-lt); }
+
+    /* Table */
+    .table-card { background:var(--surface); border-radius:var(--radius-lg); border:1px solid var(--border); box-shadow:var(--shadow); overflow:hidden; }
+    table { width:100%; border-collapse:collapse; }
+    thead { background:var(--surface2); }
+    th { text-align:left; padding:11px 16px; font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:0.6px; border-bottom:1px solid var(--border); }
+    td { padding:12px 16px; border-bottom:1px solid var(--border); font-size:13px; color:var(--text); vertical-align:middle; }
+    tr:last-child td { border-bottom:none; }
+    tr:hover td { background:#fafaf8; }
+    .id-chip { font-size:11px; color:var(--muted); background:var(--surface2); padding:2px 6px; border-radius:4px; }
+    .price-val { font-weight:600; }
+    .qty-pill { display:inline-flex; align-items:center; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:500; }
+    .qty-ok   { background:var(--accent-lt); color:var(--accent-dk); }
+    .qty-low  { background:var(--warn-lt); color:var(--warn); }
+    .qty-zero { background:var(--danger-lt); color:var(--danger); }
+    .row-actions { display:flex; gap:4px; justify-content:flex-end; }
+    .icon-btn { background:none; border:none; cursor:pointer; color:var(--muted); padding:5px; border-radius:var(--radius); display:inline-flex; align-items:center; transition:all 0.15s; font-size:16px; }
+    .icon-btn:hover { background:var(--surface2); color:var(--text); }
+    .icon-btn.del:hover { background:var(--danger-lt); color:var(--danger); }
+    .empty-state { text-align:center; padding:3rem 1rem; color:var(--muted); }
+    .empty-icon { font-size:36px; margin-bottom:0.75rem; opacity:0.35; }
+
+    /* Analytics */
+    .analytics-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:1.5rem; }
+    .analytics-grid.full { grid-template-columns:1fr; }
+    .chart-card { background:var(--surface); border-radius:var(--radius-lg); border:1px solid var(--border); box-shadow:var(--shadow); padding:1.25rem; }
+    .chart-title { font-size:14px; font-weight:600; margin-bottom:1rem; color:var(--text); }
+    .chart-title span { font-size:12px; font-weight:400; color:var(--muted); margin-left:6px; }
+    .bar-chart { display:flex; flex-direction:column; gap:10px; }
+    .bar-row { display:flex; align-items:center; gap:10px; }
+    .bar-label { font-size:12px; color:var(--muted); width:80px; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .bar-track { flex:1; background:var(--surface2); border-radius:999px; height:10px; overflow:hidden; }
+    .bar-fill { height:100%; border-radius:999px; background:var(--accent); transition:width 0.6s ease; }
+    .bar-fill.warn { background:var(--warn); }
+    .bar-fill.danger { background:#e05c5c; }
+    .bar-val { font-size:12px; font-weight:500; color:var(--text); width:50px; }
+    .stat-row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); }
+    .stat-row:last-child { border-bottom:none; }
+    .stat-label { font-size:13px; color:var(--muted); }
+    .stat-val { font-size:13px; font-weight:600; color:var(--text); }
+    .top-list { display:flex; flex-direction:column; gap:8px; }
+    .top-item { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--surface2); border-radius:var(--radius); }
+    .top-rank { font-size:11px; font-weight:700; color:var(--accent); width:20px; }
+    .top-name { font-size:13px; font-weight:500; flex:1; padding:0 8px; }
+    .top-val  { font-size:13px; font-weight:600; color:var(--text); }
+
+    /* Settings */
+    .settings-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .settings-card { background:var(--surface); border-radius:var(--radius-lg); border:1px solid var(--border); box-shadow:var(--shadow); padding:1.25rem; }
+    .settings-title { font-size:14px; font-weight:600; margin-bottom:1rem; padding-bottom:0.75rem; border-bottom:1px solid var(--border); }
+    .setting-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); }
+    .setting-row:last-child { border-bottom:none; }
+    .setting-info { flex:1; }
+    .setting-label { font-size:13px; font-weight:500; color:var(--text); }
+    .setting-desc  { font-size:11px; color:var(--muted); margin-top:2px; }
+    .toggle { position:relative; width:40px; height:22px; cursor:pointer; }
+    .toggle input { opacity:0; width:0; height:0; }
+    .toggle-track { position:absolute; inset:0; background:var(--surface2); border-radius:999px; border:1px solid var(--border2); transition:all 0.2s; }
+    .toggle input:checked + .toggle-track { background:var(--accent); border-color:var(--accent); }
+    .toggle-thumb { position:absolute; width:16px; height:16px; background:#fff; border-radius:50%; top:2px; left:2px; transition:all 0.2s; box-shadow:0 1px 3px rgba(0,0,0,0.2); }
+    .toggle input:checked ~ .toggle-thumb { left:20px; }
+    .sfield { margin-bottom:12px; }
+    .sfield label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; font-weight:500; }
+    .sfield input, .sfield select { width:100%; }
+    .info-row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); }
+    .info-row:last-child { border-bottom:none; }
+    .info-key { font-size:12px; color:var(--muted); }
+    .info-val { font-size:12px; font-weight:500; color:var(--text); }
+    .status-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:500; }
+    .status-ok   { background:var(--accent-lt); color:var(--accent-dk); }
+    .status-warn { background:var(--warn-lt); color:var(--warn); }
+
+    /* Modal */
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.28); display:flex; align-items:center; justify-content:center; z-index:200; opacity:0; pointer-events:none; transition:opacity 0.2s; }
+    .modal-backdrop.open { opacity:1; pointer-events:all; }
+    .modal { background:var(--surface); border-radius:var(--radius-lg); border:1px solid var(--border2); padding:1.5rem; width:400px; max-width:95vw; box-shadow:0 8px 32px rgba(0,0,0,0.14); transform:translateY(12px); transition:transform 0.2s; }
+    .modal-backdrop.open .modal { transform:translateY(0); }
+    .modal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem; }
+    .modal-title { font-size:16px; font-weight:600; }
+    .field { margin-bottom:12px; }
+    .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; font-weight:500; }
+    .field input { width:100%; }
+    .field-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .modal-footer { display:flex; gap:8px; justify-content:flex-end; margin-top:1.25rem; padding-top:1rem; border-top:1px solid var(--border); }
+
+    /* Toast */
+    .toast { position:fixed; bottom:1.5rem; right:1.5rem; background:#1a1a18; color:#fff; font-size:13px; padding:10px 16px; border-radius:var(--radius); box-shadow:var(--shadow); opacity:0; transform:translateY(8px); transition:all 0.25s; pointer-events:none; z-index:300; display:flex; align-items:center; gap:8px; }
+    .toast.show { opacity:1; transform:translateY(0); }
+
+    @media(max-width:900px){ .sidebar{display:none;} .main{margin-left:0;padding:1.25rem;} .metrics{grid-template-columns:1fr 1fr;} .analytics-grid,.settings-grid{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">Vaimanya <span>Trac</span></div>
+    <div class="brand-sub">Inventory System</div>
+    <div class="nav-label">Menu</div>
+    <div class="nav-item active" onclick="showPage('products')">&#128230; &nbsp;Products</div>
+    <div class="nav-item" onclick="showPage('analytics')">&#128200; &nbsp;Analytics</div>
+    <div class="nav-item" onclick="showPage('settings')">&#9881; &nbsp;Settings</div>
+    <div class="sidebar-footer">
+      <div class="api-status">
+        <div class="dot" id="status-dot"></div>
+        <span id="status-label">connecting…</span>
+      </div>
+      <div>api: <b>localhost:8000</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- ══ PRODUCTS PAGE ══ -->
+    <div class="page active" id="page-products">
+      <div class="topbar">
+        <div>
+          <div class="page-title">Products</div>
+          <div class="page-sub">Manage your product inventory</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()">&#43; Add Product</button>
+      </div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">&#128230; total products</div>
+          <div class="metric-value" id="m-count">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">&#128176; avg price</div>
+          <div class="metric-value" id="m-avg">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">&#128196; total stock</div>
+          <div class="metric-value" id="m-stock">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">&#9888; low stock</div>
+          <div class="metric-value" id="m-low">—</div>
+          <div class="metric-badge badge-warn" id="m-low-badge"></div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">&#128269;</span>
+          <input type="text" id="search" placeholder="Search by name or description…" />
+        </div>
+        <select id="sort">
+          <option value="id">Sort: ID</option>
+          <option value="name">Sort: Name</option>
+          <option value="price">Sort: Price ↑</option>
+          <option value="quantity">Sort: Quantity</option>
+        </select>
+      </div>
+      <div class="table-card">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:60px">ID</th>
+              <th style="width:18%">Name</th>
+              <th>Description</th>
+              <th style="width:13%">Price</th>
+              <th style="width:12%">Stock</th>
+              <th style="width:110px;text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ══ ANALYTICS PAGE ══ -->
+    <div class="page" id="page-analytics">
+      <div class="topbar">
+        <div>
+          <div class="page-title">Analytics</div>
+          <div class="page-sub">Inventory insights and statistics</div>
+        </div>
+        <button class="btn" onclick="renderAnalytics()">&#8635; Refresh</button>
+      </div>
+
+      <!-- Summary metrics -->
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">&#128200; total value</div>
+          <div class="metric-value" id="a-value">—</div>
+          <div class="metric-badge badge-blue" id="a-value-badge"></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">&#128176; most expensive</div>
+          <div class="metric-value" id="a-max">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">&#127381; cheapest</div>
+          <div class="metric-value" id="a-min">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">&#128230; out of stock</div>
+          <div class="metric-value" id="a-zero">—</div>
+          <div class="metric-badge" id="a-zero-badge"></div>
+        </div>
+      </div>
+
+      <div class="analytics-grid">
+        <!-- Stock by product -->
+        <div class="chart-card">
+          <div class="chart-title">Stock Levels <span>units per product</span></div>
+          <div class="bar-chart" id="chart-stock"></div>
+        </div>
+
+        <!-- Price by product -->
+        <div class="chart-card">
+          <div class="chart-title">Price Distribution <span>$ per product</span></div>
+          <div class="bar-chart" id="chart-price"></div>
+        </div>
+      </div>
+
+      <div class="analytics-grid">
+        <!-- Top 5 by stock value -->
+        <div class="chart-card">
+          <div class="chart-title">&#127942; Top Products by Value <span>price × quantity</span></div>
+          <div class="top-list" id="chart-top"></div>
+        </div>
+
+        <!-- Summary stats -->
+        <div class="chart-card">
+          <div class="chart-title">&#128203; Summary Statistics</div>
+          <div id="chart-stats"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SETTINGS PAGE ══ -->
+    <div class="page" id="page-settings">
+      <div class="topbar">
+        <div>
+          <div class="page-title">Settings</div>
+          <div class="page-sub">Configure your inventory system</div>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+
+        <!-- General -->
+        <div class="settings-card">
+          <div class="settings-title">&#127981; General</div>
+          <div class="sfield">
+            <label>App Name</label>
+            <input type="text" id="cfg-appname" value="Vaimanya Trac" />
+          </div>
+          <div class="sfield">
+            <label>Currency Symbol</label>
+            <select id="cfg-currency">
+              <option value="$">$ USD</option>
+              <option value="₹">₹ INR</option>
+              <option value="€">€ EUR</option>
+              <option value="£">£ GBP</option>
+            </select>
+          </div>
+          <div class="sfield">
+            <label>Low Stock Threshold</label>
+            <input type="number" id="cfg-threshold" value="25" min="1" />
+          </div>
+          <div style="margin-top:1rem">
+            <button class="btn btn-primary" onclick="saveSettings()">&#128190; Save Settings</button>
+          </div>
+        </div>
+
+        <!-- Notifications -->
+        <div class="settings-card">
+          <div class="settings-title">&#128276; Preferences</div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">Low Stock Alerts</div>
+              <div class="setting-desc">Warn when quantity drops below threshold</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="tog-lowstock" checked />
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">Confirm on Delete</div>
+              <div class="setting-desc">Show confirmation before deleting products</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="tog-confirm" checked />
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">Auto Refresh</div>
+              <div class="setting-desc">Reload product list every 30 seconds</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="tog-refresh" />
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+        </div>
+
+        <!-- API Info -->
+        <div class="settings-card">
+          <div class="settings-title">&#128279; API Connection</div>
+          <div class="info-row">
+            <span class="info-key">Base URL</span>
+            <span class="info-val">http://127.0.0.1:8000</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Status</span>
+            <span class="status-pill status-ok" id="cfg-apistatus">● Connected</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">GET /products</span>
+            <span class="info-val" id="cfg-endpoint">—</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Total Records</span>
+            <span class="info-val" id="cfg-records">—</span>
+          </div>
+          <div style="margin-top:1rem">
+            <button class="btn" onclick="testConnection()">&#128268; Test Connection</button>
+          </div>
+        </div>
+
+        <!-- Danger zone -->
+        <div class="settings-card">
+          <div class="settings-title">&#9888; Data Management</div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">Export Products</div>
+              <div class="setting-desc">Download all products as JSON</div>
+            </div>
+            <button class="btn" onclick="exportData()">&#8659; Export</button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">Reload from API</div>
+              <div class="setting-desc">Refresh all data from the server</div>
+            </div>
+            <button class="btn" onclick="loadProducts()">&#8635; Reload</button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">App Version</div>
+              <div class="setting-desc">Vaimanya Trac v1.0</div>
+            </div>
+            <span class="metric-badge badge-green">v1.0</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="modal-title">Add Product</div>
+        <button class="icon-btn" onclick="closeModal()">&#10005;</button>
+      </div>
+      <div class="field"><label>Name</label><input type="text" id="f-name" placeholder="e.g. Wireless Mouse" /></div>
+      <div class="field"><label>Description</label><textarea id="f-desc" placeholder="Brief product description…"></textarea></div>
+      <div class="field-row">
+        <div class="field"><label>Price ($)</label><input type="number" id="f-price" min="0" step="0.01" placeholder="0.00" /></div>
+        <div class="field"><label>Quantity</label><input type="number" id="f-qty" min="0" step="1" placeholder="0" /></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveProduct()">&#128190; Save Product</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API = "";
+    let products = [];
+    let editingId = null;
+    let settings = { threshold: 25, confirmDelete: true };
+
+    /* ── Navigation ── */
+    function showPage(name) {
+      document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+      document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.remove('active'); });
+      document.getElementById('page-' + name).classList.add('active');
+      var items = document.querySelectorAll('.nav-item');
+      var map = { products:0, analytics:1, settings:2 };
+      items[map[name]].classList.add('active');
+      if (name === 'analytics') renderAnalytics();
+      if (name === 'settings')  renderSettingsInfo();
+    }
+
+    /* ── Load Products ── */
+    async function loadProducts() {
+      try {
+        var r = await fetch(API + "/products");
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        products = await r.json();
+        setStatus(true);
+      } catch(e) {
+        setStatus(false);
+        showToast("warn", "Could not connect to API");
+      }
+      renderTable();
+      updateMetrics();
+    }
+
+    /* ── Metrics ── */
+    function updateMetrics() {
+      var count = products.length;
+      var avg   = count ? products.reduce(function(s,p){return s+p.price;},0)/count : 0;
+      var stock = products.reduce(function(s,p){return s+p.quantity;},0);
+      var low   = products.filter(function(p){return p.quantity < settings.threshold;}).length;
+      document.getElementById("m-count").textContent = count;
+      document.getElementById("m-avg").textContent   = "$" + avg.toFixed(2);
+      document.getElementById("m-stock").textContent = stock.toLocaleString();
+      document.getElementById("m-low").textContent   = low;
+      var badge = document.getElementById("m-low-badge");
+      badge.textContent = low > 0 ? low + " item" + (low>1?"s":"") + " low" : "All stocked";
+      badge.className   = "metric-badge " + (low > 0 ? "badge-warn" : "badge-green");
+    }
+
+    /* ── Render Table ── */
+    function renderTable() {
+      var q    = document.getElementById("search").value.toLowerCase();
+      var sort = document.getElementById("sort").value;
+      var list = products.filter(function(p){
+        return p.name.toLowerCase().includes(q) || (p.description||"").toLowerCase().includes(q);
+      });
+      list.sort(function(a,b){
+        if(sort==="name")     return a.name.localeCompare(b.name);
+        if(sort==="price")    return a.price-b.price;
+        if(sort==="quantity") return a.quantity-b.quantity;
+        return a.id-b.id;
+      });
+      var tbody = document.getElementById("tbody");
+      if(!list.length){
+        tbody.innerHTML='<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">&#128230;</div><p>No products found</p></div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(function(p){
+        var qc = p.quantity===0?"qty-zero":p.quantity<settings.threshold?"qty-low":"qty-ok";
+        return '<tr>'+
+          '<td><span class="id-chip">#'+p.id+'</span></td>'+
+          '<td style="font-weight:500">'+esc(p.name)+'</td>'+
+          '<td style="color:var(--muted)">'+esc(p.description||"—")+'</td>'+
+          '<td><span class="price-val">$'+p.price.toFixed(2)+'</span></td>'+
+          '<td><span class="qty-pill '+qc+'">'+p.quantity+'</span></td>'+
+          '<td><div class="row-actions">'+
+            '<button class="icon-btn" onclick="openEdit('+p.id+')" title="Edit">&#9998;</button>'+
+            '<button class="icon-btn del" onclick="deleteProduct('+p.id+')" title="Delete">&#128465;</button>'+
+          '</div></td></tr>';
+      }).join("");
+    }
+
+    /* ── Modal ── */
+    function openModal(id){
+      editingId = id || null;
+      document.getElementById("modal-title").textContent = id ? "Edit Product" : "Add Product";
+      if(id){
+        var p = products.find(function(x){return x.id===id;});
+        document.getElementById("f-name").value  = p.name;
+        document.getElementById("f-desc").value  = p.description||"";
+        document.getElementById("f-price").value = p.price;
+        document.getElementById("f-qty").value   = p.quantity;
+      } else {
+        ["f-name","f-desc","f-price","f-qty"].forEach(function(f){document.getElementById(f).value="";});
+      }
+      document.getElementById("modal").classList.add("open");
+      document.getElementById("f-name").focus();
+    }
+    function openEdit(id){ openModal(id); }
+    function closeModal(){ document.getElementById("modal").classList.remove("open"); }
+
+    /* ── Save Product ── */
+    async function saveProduct(){
+      var name        = document.getElementById("f-name").value.trim();
+      var description = document.getElementById("f-desc").value.trim();
+      var price       = parseFloat(document.getElementById("f-price").value);
+      var quantity    = parseInt(document.getElementById("f-qty").value,10);
+      if(!name||isNaN(price)||isNaN(quantity)||price<0||quantity<0){
+        showToast("warn","Please fill all fields correctly"); return;
+      }
+      var body={name:name,description:description,price:price,quantity:quantity};
+      if(editingId){
+        body.id=editingId;
+        try{
+          var r=await fetch(API+"/product?id="+editingId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+          if(!r.ok) throw new Error();
+        }catch(e){showToast("warn","Update failed");return;}
+        var idx=products.findIndex(function(p){return p.id===editingId;});
+        products[idx]=body;
+        showToast("ok","Product updated");
+      } else {
+        var newId=products.length?Math.max.apply(null,products.map(function(p){return p.id;}))+1:1;
+        body.id=newId;
+        try{
+          var r=await fetch(API+"/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+          if(!r.ok) throw new Error();
+        }catch(e){showToast("warn","Add failed");return;}
+        products.push(body);
+        showToast("ok","Product added");
+      }
+      closeModal(); renderTable(); updateMetrics();
+    }
+
+    /* ── Delete Product ── */
+    async function deleteProduct(id){
+      var p=products.find(function(x){return x.id===id;});
+      if(settings.confirmDelete && !confirm('Delete "'+p.name+'"?')) return;
+      try{
+        var r=await fetch(API+"/product?id="+id,{method:"DELETE"});
+        if(!r.ok) throw new Error();
+      }catch(e){showToast("warn","Delete failed");return;}
+      products=products.filter(function(x){return x.id!==id;});
+      renderTable(); updateMetrics();
+      showToast("ok","Product deleted");
+    }
+
+    /* ── Analytics ── */
+    function renderAnalytics(){
+      if(!products.length) return;
+      var totalVal = products.reduce(function(s,p){return s+p.price*p.quantity;},0);
+      var maxP     = products.reduce(function(a,b){return a.price>b.price?a:b;});
+      var minP     = products.reduce(function(a,b){return a.price<b.price?a:b;});
+      var zeros    = products.filter(function(p){return p.quantity===0;}).length;
+
+      document.getElementById("a-value").textContent = "$"+totalVal.toFixed(2);
+      document.getElementById("a-value-badge").textContent = products.length+" products";
+      document.getElementById("a-max").textContent = "$"+maxP.price.toFixed(2);
+      document.getElementById("a-min").textContent = "$"+minP.price.toFixed(2);
+      document.getElementById("a-zero").textContent = zeros;
+      var zb = document.getElementById("a-zero-badge");
+      zb.textContent = zeros>0?zeros+" out of stock":"All in stock";
+      zb.className = "metric-badge "+(zeros>0?"badge-warn":"badge-green");
+
+      // Stock bar chart
+      var maxStock = Math.max.apply(null, products.map(function(p){return p.quantity;}));
+      document.getElementById("chart-stock").innerHTML = products.map(function(p){
+        var pct = maxStock>0?Math.round((p.quantity/maxStock)*100):0;
+        var cls = p.quantity===0?"danger":p.quantity<settings.threshold?"warn":"";
+        return '<div class="bar-row">'+
+          '<div class="bar-label" title="'+esc(p.name)+'">'+esc(p.name)+'</div>'+
+          '<div class="bar-track"><div class="bar-fill '+cls+'" style="width:'+pct+'%"></div></div>'+
+          '<div class="bar-val">'+p.quantity+'</div>'+
+        '</div>';
+      }).join("");
+
+      // Price bar chart
+      var maxPrice = Math.max.apply(null, products.map(function(p){return p.price;}));
+      document.getElementById("chart-price").innerHTML = products.map(function(p){
+        var pct = maxPrice>0?Math.round((p.price/maxPrice)*100):0;
+        return '<div class="bar-row">'+
+          '<div class="bar-label" title="'+esc(p.name)+'">'+esc(p.name)+'</div>'+
+          '<div class="bar-track"><div class="bar-fill" style="width:'+pct+'%"></div></div>'+
+          '<div class="bar-val">$'+p.price.toFixed(0)+'</div>'+
+        '</div>';
+      }).join("");
+
+      // Top products by value
+      var sorted = products.slice().sort(function(a,b){return (b.price*b.quantity)-(a.price*a.quantity);});
+      document.getElementById("chart-top").innerHTML = sorted.slice(0,5).map(function(p,i){
+        return '<div class="top-item">'+
+          '<span class="top-rank">#'+(i+1)+'</span>'+
+          '<span class="top-name">'+esc(p.name)+'</span>'+
+          '<span class="top-val">$'+(p.price*p.quantity).toFixed(2)+'</span>'+
+        '</div>';
+      }).join("");
+
+      // Stats
+      var prices = products.map(function(p){return p.price;}).sort(function(a,b){return a-b;});
+      var median = prices.length%2===0?(prices[prices.length/2-1]+prices[prices.length/2])/2:prices[Math.floor(prices.length/2)];
+      var avgPrice = prices.reduce(function(s,v){return s+v;},0)/prices.length;
+      var avgQty   = products.reduce(function(s,p){return s+p.quantity;},0)/products.length;
+      document.getElementById("chart-stats").innerHTML =
+        row("Total Products",  products.length)+
+        row("Total Inventory Value", "$"+totalVal.toFixed(2))+
+        row("Average Price",   "$"+avgPrice.toFixed(2))+
+        row("Median Price",    "$"+median.toFixed(2))+
+        row("Highest Price",   "$"+maxP.price.toFixed(2)+" ("+esc(maxP.name)+")")+
+        row("Lowest Price",    "$"+minP.price.toFixed(2)+" ("+esc(minP.name)+")")+
+        row("Avg Stock per Product", Math.round(avgQty)+" units")+
+        row("Out of Stock Items", zeros);
+    }
+
+    function row(label,val){
+      return '<div class="stat-row"><span class="stat-label">'+label+'</span><span class="stat-val">'+val+'</span></div>';
+    }
+
+    /* ── Settings ── */
+    function renderSettingsInfo(){
+      var isOnline = document.getElementById("status-dot").classList.contains("online");
+      document.getElementById("cfg-apistatus").textContent = isOnline?"● Connected":"● Offline";
+      document.getElementById("cfg-apistatus").className = "status-pill "+(isOnline?"status-ok":"status-warn");
+      document.getElementById("cfg-endpoint").textContent = "/products";
+      document.getElementById("cfg-records").textContent  = products.length + " products";
+    }
+
+    function saveSettings(){
+      settings.threshold     = parseInt(document.getElementById("cfg-threshold").value)||25;
+      settings.confirmDelete = document.getElementById("tog-confirm").checked;
+      showToast("ok","Settings saved");
+      updateMetrics();
+    }
+
+    async function testConnection(){
+      showToast("ok","Testing connection…");
+      try{
+        var r=await fetch(API+"/products");
+        if(!r.ok) throw new Error();
+        var data=await r.json();
+        setStatus(true);
+        renderSettingsInfo();
+        showToast("ok","Connected! "+data.length+" products found");
+      }catch(e){
+        setStatus(false);
+        renderSettingsInfo();
+        showToast("warn","Connection failed");
+      }
+    }
+
+    function exportData(){
+      var blob=new Blob([JSON.stringify(products,null,2)],{type:"application/json"});
+      var a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download="vaimanya-products.json";
+      a.click();
+      showToast("ok","Exported "+products.length+" products");
+    }
+
+    /* ── Toast ── */
+    var toastTimer;
+    function showToast(type,msg){
+      var t=document.getElementById("toast");
+      t.innerHTML=(type==="ok"?"✓ ":"⚠ ")+msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer=setTimeout(function(){t.classList.remove("show");},3000);
+    }
+
+    /* ── Status ── */
+    function setStatus(online){
+      document.getElementById("status-dot").className="dot "+(online?"online":"offline");
+      document.getElementById("status-label").textContent=online?"connected":"offline";
+    }
+
+    function esc(s){
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    document.getElementById("search").addEventListener("input",renderTable);
+    document.getElementById("sort").addEventListener("change",renderTable);
+    document.getElementById("modal").addEventListener("click",function(e){
+      if(e.target===document.getElementById("modal")) closeModal();
+    });
+    document.addEventListener("keydown",function(e){if(e.key==="Escape")closeModal();});
+
+    loadProducts();
+  </script>
+</body>
+</html>
